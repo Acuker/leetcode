@@ -1,0 +1,5 @@
+# 本地凭证, 永不提交
+sync/config.ini
+
+__pycache__/
+*.pyc
