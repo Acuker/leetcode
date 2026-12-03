@@ -1,6 +1,6 @@
-# 0002. 最小覆盖子串
+# 0076. 最小覆盖子串
 
-- **题号**: 0002
+- **题号**: 0076
 - **题目**: [Minimum Window Substring](https://leetcode.cn/problems/minimum-window-substring/description/)
 - **难度**: 困难
 - **标签**: Hash Table、String、Sliding Window

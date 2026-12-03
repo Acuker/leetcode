@@ -1,6 +1,6 @@
-# 0004. 合并区间
+# 0056. 合并区间
 
-- **题号**: 0004
+- **题号**: 0056
 - **题目**: [Merge Intervals](https://leetcode.cn/problems/merge-intervals/description/)
 - **难度**: 中等
 - **标签**: Array、Sorting、快速排序
