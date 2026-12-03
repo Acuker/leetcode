@@ -1,22 +1,13 @@
 class Solution {
     public int maxSubArray(int[] nums) {
-        int len = nums.length;
-        int[] dp=new int[len];
-        dp[0]=nums[0];
-
-        for(int i=1;i<len;i++){
-            if(dp[i-1]>0){
-                dp[i]=dp[i-1]+nums[i];
-            }else{
-                dp[i]=nums[i];
-            }
+        int preSum=0;
+        int minPre=0;
+        int ans=Integer.MIN_VALUE;
+        for(int x:nums){
+            preSum+=x;//前缀和计算
+            ans=Math.max(ans,preSum-minPre);
+            minPre=Math.min(minPre,preSum);
         }
-
-        int res=dp[0];
-        for(int i=1;i<len;i++){
-            res=Math.max(res,dp[i]);
-        }
-        return res;
-
+        return ans;
     }
 }

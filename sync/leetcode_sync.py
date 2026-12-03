@@ -196,9 +196,17 @@ def fetch_detail(cli, sub_id):
     return data["submissionDetail"]
 
 
+def ts_int(v):
+    """submissionList.timestamp 实测是字符串, 统一转 int 再喂给 datetime。"""
+    try:
+        return int(v)
+    except (TypeError, ValueError):
+        return 0
+
+
 def build_readme(prob, sub, detail, code_lang, fid=None):
     tags = "、".join(t["name"] for t in prob["topicTags"][:8]) or "—"
-    ts = datetime.fromtimestamp(sub["timestamp"]).strftime("%Y-%m-%d %H:%M")
+    ts = datetime.fromtimestamp(ts_int(sub["timestamp"])).strftime("%Y-%m-%d %H:%M")
     if fid is None:
         fid = (sub.get("frontendId") if sub.get("frontendId") else prob.get("frontendQuestionId")) or "0"
     fid = str(fid).zfill(4)
@@ -310,7 +318,7 @@ def sync_problem(cli, prob, state):
         "last_ts": int(sub["timestamp"]) if code else 0, "lang": lang,
         "tags": [t["name"] for t in prob["topicTags"]][:8],
     }
-    ts_h = datetime.fromtimestamp(sub["timestamp"]).strftime("%Y-%m-%d %H:%M")
+    ts_h = datetime.fromtimestamp(ts_int(sub["timestamp"])).strftime("%Y-%m-%d %H:%M")
     print(f"  [+] {fid}.{cn} ({DIFF_CN.get(prob['difficulty'], prob['difficulty'])}, {lang}) — AC {ts_h}")
     return True
 
