@@ -1,5 +1,9 @@
 # 本地凭证, 永不提交
 sync/config.ini
+# 同步游标缓存(本地状态, 不入库)
+sync/state.json
+# 运行日志
+sync/last_run.log
 
 __pycache__/
 *.pyc

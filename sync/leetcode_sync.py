@@ -131,13 +131,21 @@ def save_state(st):
 
 
 def safe_name(s):
-    s = re.sub(r"[\\/:*?\"<>|·]", "·", s)
+    s = re.sub(r"[\\/:*?\"<>|]", "·", s)
     s = re.sub(r"\s+", " ", s).strip().strip(".")
     return s[:60]
 
 
 def pad_id(fid):
     return (fid or "0").zfill(4)
+
+
+def fid_num(fid):
+    """题号转 int 用于排序; 剑指Offer/LCR 等非纯数字题号排到最后不崩。"""
+    try:
+        return (0, int(fid))
+    except (TypeError, ValueError):
+        return (1, 0)
 
 
 def diff_rank(d):
@@ -246,6 +254,9 @@ def sync_problem(cli, prob, state):
     if code:
         with open(os.path.join(d, f"solution.{ext}"), "w", encoding="utf-8", newline="\n") as f:
             f.write(code)
+    else:
+        print(f"  [!] {fid}.{cn}: 拿到 AC 记录但代码为空, 记录时间不锁定, 下次同步重试")
+        last_ts = 0                        # 不锁 last_ts → 下次还会重试拉代码
     with open(os.path.join(d, "README.md"), "w", encoding="utf-8", newline="\n") as f:
         f.write(build_readme(prob, sub, detail, lang))
     notes = os.path.join(d, "notes.md")
@@ -255,7 +266,7 @@ def sync_problem(cli, prob, state):
     state["problems"][slug] = {
         "fid": fid, "title": prob["title"], "titleCn": prob.get("titleCn") or prob["title"],
         "difficulty": prob["difficulty"], "dir": os.path.basename(d),
-        "last_ts": int(sub["timestamp"]), "lang": lang,
+        "last_ts": int(sub["timestamp"]) if code else 0, "lang": lang,
         "tags": [t["name"] for t in prob["topicTags"]][:8],
     }
     ts_h = datetime.fromtimestamp(sub["timestamp"]).strftime("%Y-%m-%d %H:%M")
@@ -265,7 +276,7 @@ def sync_problem(cli, prob, state):
 
 def gen_dashboard(state):
     probs = list(state["problems"].values())
-    probs.sort(key=lambda p: (int(p.get("fid", 0) or 0), p["dir"]))
+    probs.sort(key=lambda p: (fid_num(p.get("fid")), p["dir"]))
     n = len(probs)
     cnt = {"EASY": 0, "MEDIUM": 0, "HARD": 0}
     for p in probs:
@@ -325,7 +336,7 @@ def main():
     if limit:
         solved = solved[:limit]
     changed = 0
-    for i, prob in enumerate(sorted(solved, key=lambda q: int(q["frontendQuestionId"] or 0))):
+    for i, prob in enumerate(sorted(solved, key=lambda q: fid_num(q["frontendQuestionId"]))):
         if sync_problem(cli, prob, st):
             changed += 1
         if (i + 1) % 10 == 0:
