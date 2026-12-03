@@ -260,13 +260,14 @@ NOTES_TEMPLATE = """# {fid}. {cn} — 思路笔记
 
 
 def pick_fid(sub, prob):
-    """最后兜底: 实测 submissionList.frontendId 不可靠(two-sum 报 4), 只在 state 无记录时用。"""
-    f = sub.get("frontendId")
-    if f is not None and str(f).strip().isdigit():
-        return str(f).strip()
+    """最后兜底: submissionList.frontendId 实测不可靠(merge-intervals 报 4), 先用
+    problemsetQuestionList.frontendQuestionId, 再退回 submissionList.frontendId。"""
     q = prob.get("frontendQuestionId")
     if q is not None and str(q).strip().isdigit():
         return str(q).strip()
+    f = sub.get("frontendId")
+    if f is not None and str(f).strip().isdigit():
+        return str(f).strip()
     return "9999"
 
 
