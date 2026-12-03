@@ -7,3 +7,4 @@ sync/last_run.log
 
 __pycache__/
 *.pyc
+sync/_scrape_all.jsonl
