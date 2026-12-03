@@ -57,10 +57,10 @@ query($limit:Int!,$skip:Int!){
 }"""
 STATUS_QUERY = "query{ userStatus { isSignedIn userSlug } }"
 SUB_LIST_QUERY = """
-query($slug:String!,$limit:Int!){
-  submissionList(questionSlug:$slug, limit:$limit){
+query($slug:String!,$limit:Int!,$offset:Int!,$lastKey:String,$status:SubmissionStatusEnum){
+  submissionList(offset:$offset, limit:$limit, lastKey:$lastKey, questionSlug:$slug, status:$status){
     hasNext
-    submissions{ id statusDisplay lang timestamp runtime memory }
+    submissions{ id statusDisplay lang timestamp runtime memory frontendId }
   }
 }"""
 SUB_DETAIL_QUERY = """
@@ -94,7 +94,12 @@ class LeetClient:
                     data = json.loads(resp.read().decode("utf-8"))
                 self.hits += 1
                 if data.get("errors"):
-                    raise RuntimeError("graphql errors: " + json.dumps(data["errors"], ensure_ascii=False)[:400])
+                    emsg = json.dumps(data["errors"], ensure_ascii=False)
+                    if "超出访问限制" in emsg or "rate" in emsg.lower():
+                        time.sleep(15 * (i + 1))     # 力扣限流(🐸☕) → 长等待重试
+                        last_err = RuntimeError("rate-limited: " + emsg[:200])
+                        continue
+                    raise RuntimeError("graphql errors: " + emsg[:400])
                 return data["data"]
             except RuntimeError:
                 raise                      # schema/业务错误不重试
@@ -166,13 +171,24 @@ def fetch_solved(cli):
     return out
 
 
-def fetch_latest_ac(cli, slug):
-    data = cli.graphql(SUB_LIST_QUERY, {"slug": slug, "limit": 20})
-    lst = data["submissionList"]["submissions"] or []
-    for s in lst:                       # 已按时间倒序, 取第一条 AC
-        if s.get("statusDisplay") == "Accepted":
-            return s
-    return None
+def fetch_latest_ac(cli, slug, prefer=("java",)):
+    """取最新 AC 提交; 用户主打 Java, 有 Java AC 时优先取 Java(其余语言取最新)。"""
+    data = cli.graphql(SUB_LIST_QUERY, {"slug": slug, "limit": 20, "offset": 0, "lastKey": None, "status": None})
+    subs = data["submissionList"]["submissions"] or []
+    acs = [s for s in subs if s.get("statusDisplay") == "Accepted"]
+    if not acs:
+        return None
+
+    def rid(x):
+        try:
+            return int(str(x.get("id")))
+        except (TypeError, ValueError):
+            return 0
+    for want in prefer:                     # 先按偏好语言挑
+        cand = [s for s in acs if s.get("lang") == want]
+        if cand:
+            return max(cand, key=rid)
+    return max(acs, key=rid)                # 没有偏好语言就取最新
 
 
 def fetch_detail(cli, sub_id):
@@ -180,10 +196,12 @@ def fetch_detail(cli, sub_id):
     return data["submissionDetail"]
 
 
-def build_readme(prob, sub, detail, code_lang):
+def build_readme(prob, sub, detail, code_lang, fid=None):
     tags = "、".join(t["name"] for t in prob["topicTags"][:8]) or "—"
     ts = datetime.fromtimestamp(sub["timestamp"]).strftime("%Y-%m-%d %H:%M")
-    fid = prob["frontendQuestionId"]
+    if fid is None:
+        fid = (sub.get("frontendId") if sub.get("frontendId") else prob.get("frontendQuestionId")) or "0"
+    fid = str(fid).zfill(4)
     slug = prob["titleSlug"]
     diff = DIFF_CN.get(prob["difficulty"], prob["difficulty"])
     runtime = (detail or {}).get("runtime") or sub.get("runtime") or "—"
@@ -233,17 +251,39 @@ NOTES_TEMPLATE = """# {fid}. {cn} — 思路笔记
 """
 
 
+def pick_fid(sub, prob):
+    """最后兜底: 实测 submissionList.frontendId 不可靠(two-sum 报 4), 只在 state 无记录时用。"""
+    f = sub.get("frontendId")
+    if f is not None and str(f).strip().isdigit():
+        return str(f).strip()
+    q = prob.get("frontendQuestionId")
+    if q is not None and str(q).strip().isdigit():
+        return str(q).strip()
+    return "9999"
+
+
+def fid_dirname(fid):
+    """数字题号 → 4 位补零; 非数字(LCR 060) → LCR-060。与初始导入生成器一致。"""
+    f = str(fid or "").strip()
+    if f.isdigit():
+        return "%04d" % int(f)
+    s = re.sub(r'[\\/:*?"<>|\s]+', "-", f).strip("-")
+    return s or "9999"
+
+
 def sync_problem(cli, prob, state):
     slug = prob["titleSlug"]
-    fid = pad_id(prob["frontendQuestionId"])
-    cn = safe_name(prob.get("titleCn") or prob["title"])
-    d = os.path.join(REPO, f"{fid}.{cn}")
-    rec = state["problems"].get(slug, {})
-    last_ts = rec.get("last_ts", 0)
+    rec0 = state["problems"].get(slug, {})
     sub = fetch_latest_ac(cli, slug)
     if not sub:
-        print(f"  [!] {fid}.{cn}: 无 AC 提交记录 (可能刚提交还没入索引), 跳过")
+        print(f"  [!] {slug}: 无 AC 提交记录 (可能刚提交还没入索引), 跳过")
         return False
+    # 题号优先级: state 预置(初始导入已验证) > submissionList.frontendId(不可靠兜底)
+    fid_raw = rec0.get("fid") or pick_fid(sub, prob)
+    fid = fid_dirname(fid_raw)
+    cn = safe_name(prob.get("titleCn") or prob["title"])
+    d = os.path.join(REPO, "problems", f"{fid}-{slug}")   # 与初始导入一致: problems/0001-two-sum
+    last_ts = rec0.get("last_ts", 0)
     if int(sub["timestamp"]) <= last_ts and os.path.isdir(d):
         return False                        # 无更新
     os.makedirs(d, exist_ok=True)
@@ -255,17 +295,18 @@ def sync_problem(cli, prob, state):
         with open(os.path.join(d, f"solution.{ext}"), "w", encoding="utf-8", newline="\n") as f:
             f.write(code)
     else:
-        print(f"  [!] {fid}.{cn}: 拿到 AC 记录但代码为空, 记录时间不锁定, 下次同步重试")
+        print(f"  [!] {fid}-{slug}: 拿到 AC 记录但代码为空, 记录时间不锁定, 下次同步重试")
         last_ts = 0                        # 不锁 last_ts → 下次还会重试拉代码
     with open(os.path.join(d, "README.md"), "w", encoding="utf-8", newline="\n") as f:
-        f.write(build_readme(prob, sub, detail, lang))
+        f.write(build_readme(prob, sub, detail, lang, fid))
     notes = os.path.join(d, "notes.md")
     if not os.path.exists(notes):
         with open(notes, "w", encoding="utf-8", newline="\n") as f:
             f.write(NOTES_TEMPLATE.format(fid=fid, cn=cn))
     state["problems"][slug] = {
-        "fid": fid, "title": prob["title"], "titleCn": prob.get("titleCn") or prob["title"],
-        "difficulty": prob["difficulty"], "dir": os.path.basename(d),
+        "fid": fid_raw if not str(fid_raw).isdigit() else str(int(fid_raw)).zfill(4),
+        "title": prob["title"], "titleCn": prob.get("titleCn") or prob["title"],
+        "difficulty": prob["difficulty"], "dir": f"problems/{fid}-{slug}",
         "last_ts": int(sub["timestamp"]) if code else 0, "lang": lang,
         "tags": [t["name"] for t in prob["topicTags"]][:8],
     }
@@ -336,17 +377,18 @@ def main():
     if limit:
         solved = solved[:limit]
     changed = 0
-    for i, prob in enumerate(sorted(solved, key=lambda q: fid_num(q["frontendQuestionId"]))):
+    for i, prob in enumerate(sorted(solved, key=lambda q: (fid_num(q.get("frontendQuestionId")), q["titleSlug"]))):
         if sync_problem(cli, prob, st):
             changed += 1
         if (i + 1) % 10 == 0:
             print(f"  … 已处理 {i + 1}/{len(solved)}")
-        time.sleep(0.35)                    # 对力扣接口温柔一点
+        time.sleep(0.9)                     # 对力扣接口温柔一点 (submissionDetail 有限流)
 
     if changed or not os.path.exists(os.path.join(REPO, "README.md")):
         with open(os.path.join(REPO, "README.md"), "w", encoding="utf-8", newline="\n") as f:
             f.write(gen_dashboard(st))
-    save_state(st)
+    if not dry:
+        save_state(st)
     print(f"[i] 本次新增/更新 {changed} 题, 共 {len(st['problems'])} 题")
 
     if dry:

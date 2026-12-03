@@ -1,4 +1,4 @@
-# 4. 寻找两个正序数组的中位数
+# 0004. 寻找两个正序数组的中位数
 
 > Median of Two Sorted Arrays · [力扣原题](https://leetcode.cn/problems/median-of-two-sorted-arrays/description/)
 
