@@ -1,8 +1,8 @@
 # 🏋️ 力扣刷题记录 (leetcode.cn)
 
-**AC 总数**: 58  🟢 简单 19 · 🟡 中等 33 · 🔴 困难 6
+**AC 总数**: 60  🟢 简单 19 · 🟡 中等 35 · 🔴 困难 6
 
-**最近同步**: 2026-12-03 16:32  · 由 `sync/leetcode_sync.py` 自动维护
+**最近同步**: 2026-12-04 21:32  · 由 `sync/leetcode_sync.py` 自动维护
 
 ## 📚 题目目录
 
@@ -38,10 +38,12 @@
 | 0148 | [排序链表](problems/0148-sort-list) | 🟡 中等 | 链表、双指针、分治、排序 | 2025-10-15 | 📝 |
 | 0160 | [相交链表](problems/0160-intersection-of-two-linked-lists) | 🟢 简单 | 哈希表、链表、双指针 | 2023-03-03 | 📝 |
 | 0169 | [多数元素](problems/0169-majority-element) | 🟢 简单 | 数组、哈希表、分治、计数 | 2023-04-09 | 📝 |
+| 0189 | [轮转数组](problems/0189-rotate-array) | 🟡 中等 | Array、Math、Two Pointers | 2026-12-04 | 📝 |
 | 0198 | [打家劫舍](problems/0198-house-robber) | 🟡 中等 | 数组、动态规划 | 2023-05-15 | 📝 |
 | 0200 | [岛屿数量](problems/0200-number-of-islands) | 🟡 中等 | 深度优先搜索、广度优先搜索、并查集、数组 | 2025-11-05 | 📝 |
 | 0204 | [计数质数](problems/0204-count-primes) | 🟡 中等 | 数组、数学、枚举、数论 | 2023-03-15 | 📝 |
 | 0215 | [数组中的第K个最大元素](problems/0215-kth-largest-element-in-an-array) | 🟡 中等 | 数组、分治、快速选择、排序 | 2023-04-17 | 📝 |
+| 0238 | [除了自身以外数组的乘积](problems/0238-product-of-array-except-self) | 🟡 中等 | Array、Prefix Sum | 2026-12-04 | 📝 |
 | 0239 | [滑动窗口最大值](problems/0239-sliding-window-maximum) | 🔴 困难 | 队列、数组、滑动窗口、单调队列 | 2026-12-02 | 📝 |
 | 0240 | [搜索二维矩阵 II](problems/0240-search-a-2d-matrix-ii) | 🟡 中等 | 数组、二分查找、分治、矩阵 | 2023-04-15 | 📝 |
 | 0274 | [H 指数](problems/0274-h-index) | 🟡 中等 | 数组、计数排序、排序 | 2023-03-15 | 📝 |
